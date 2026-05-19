@@ -135,7 +135,7 @@ router.delete('/:id', protect, async (req, res) => {
     }
 
     // 🔁 Comparaison par nom d'affichage (ex: "Samy", "Lulu")
-    const adminFirstName = req.user.name?.split(' ')[0] || '';
+    const adminFirstName = req.user?.name?.split(' ')[0] || '';
     const postAuthorName = post.author?.split(' ·')[0] || post.author || '';
 
     if (postAuthorName !== adminFirstName) {
@@ -152,6 +152,7 @@ router.delete('/:id', protect, async (req, res) => {
     res.status(500).json({ message: 'Erreur serveur.' });
   }
 });
+
 /* POST /api/posts/:id/like */
 router.post('/:id/like', async (req, res) => {
   try {
