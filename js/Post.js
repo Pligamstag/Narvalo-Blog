@@ -43,6 +43,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   await fetchPost(id);
   initWebSocket(id);
 
+  // Écouteur des réactions en temps réel
+  if (socket) {
+    socket.on('reaction_update', data => {
+      if (data.postId === currentPost?._id) {
+        currentPost.reactions = data.reactions;
+        renderReactions(currentPost._id, data.reactions);
+      }
+    });
+  }
+
   document.getElementById('popup-overlay')?.addEventListener('click', hidePopup);
   setupLoginModal();
 });
@@ -77,13 +87,6 @@ function initWebSocket(postId) {
       const repliesEl = document.getElementById('replies-' + data.commentId);
       if (repliesEl && repliesEl.style.display !== 'none') {
         appendReply(data.reply, data.commentId);
-      }
-    });
-
-    // Réactions en temps réel
-    socket.on('reaction_update', data => {
-      if (data.postId === currentPost?._id) {
-        renderReactions(currentPost._id, data.reactions);
       }
     });
 
@@ -211,9 +214,6 @@ function renderReactions(postId, reactionsData) {
   const bar = document.getElementById('reactions-bar');
   if (!bar) return;
 
-  // Garder le picker s'il existe
-  const pickerWrap = bar.querySelector('.emoji-picker-wrap');
-
   bar.innerHTML = '';
 
   // Afficher les réactions existantes
@@ -329,7 +329,6 @@ async function handleReaction(emoji, postId) {
     });
     const data = await res.json();
     if (res.ok) {
-      // Mettre à jour localement le post
       if (!currentPost.reactions) currentPost.reactions = {};
       currentPost.reactions = data.reactions;
       renderReactions(postId, data.reactions);
@@ -635,6 +634,7 @@ async function fetchSuggestions(category, excludeId) {
     const others = (data.posts||[]).filter(p => p._id !== excludeId).slice(0,3);
     if (!others.length) { document.getElementById('suggestions').style.display = 'none'; return; }
     const grid = document.getElementById('suggestions-grid');
+    grid.innerHTML = '';
     others.forEach((p,i) => grid.appendChild(buildMiniCard(p,i)));
   } catch { document.getElementById('suggestions').style.display = 'none'; }
 }
