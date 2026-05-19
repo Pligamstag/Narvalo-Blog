@@ -151,22 +151,33 @@ router.post('/:id/like', async (req, res) => {
   try {
     const ip      = req.ip || 'unknown';
     const likerId = Buffer.from(ip).toString('base64');
-    const post    = await Post.findById(req.params.id);
+
+    const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ message: 'Post introuvable.' });
 
     if (!post.likes) post.likes = [];
 
     if (post.likes.includes(likerId)) {
       post.likes = post.likes.filter(l => l !== likerId);
+      liked = false;
     } else {
       post.likes.push(likerId);
+      liked = true;
     }
 
     await post.save();
-    res.json({ likes: post.likes.length, liked: post.likes.includes(likerId) });
+
+    // ⚡ Émettre l'événement à TOUS les clients connectés
+    const io = req.app.get('io');
+    io.emit('like_update', {
+      postId: req.params.id,
+      likes: post.likes.length,
+      liked: liked
+    });
+
+    res.json({ likes: post.likes.length, liked });
+
   } catch (err) {
     res.status(500).json({ message: 'Erreur serveur.' });
   }
 });
-
-module.exports = router;
