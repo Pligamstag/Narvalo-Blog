@@ -180,28 +180,45 @@ function renderTable(posts) {
   }
 
   posts.forEach(function(post) {
-  // Version qui fonctionne avec les données actuelles
-  var adminFirstName = (currentAdmin?.name || '').split(' ')[0];
-  var isOwn = (post.authorId && post.authorId === currentAdmin.uid) ||  // Nouveaux posts
-              (post.author && post.author.includes(adminFirstName)) ||   // Anciens posts (par nom)
-              (currentAdmin?.email === 'samyfoot51@gmail.com' && post.author.includes('Samy')) || // Force Samy
-              (currentAdmin?.email === 'lulumix30@kitoy.me' && post.author.includes('Lulu'));     // Force Lucie
-  
-  var tr = document.createElement('tr');  // ← Déplace cette ligne ICI (avant tr.innerHTML)
-  
-  tr.innerHTML =
-    '<td class="table-title">' + escapeHtml(post.title) + '</td>' +
-    '<td>' + escapeHtml(post.author) + '</td>' +
-    '<td><span class="badge badge-' + post.category + '">' + categoryLabel(post.category) + '</span></td>' +
-    '<td>' + formatDate(post.publishedAt) + '</td>' +
-    '<td><span class="status-badge ' + statusClass(post) + '">' + statusLabel(post) + '</span></td>' +
-    '<td><div class="table-actions">' +
-      (isOwn ? '<button class="btn-edit" data-id="' + post._id + '">Modifier</button>' : '') +
-      (isOwn ? '<button class="btn-delete" data-id="' + post._id + '">Supprimer</button>' : '') +
-      (!isOwn ? '<span style="color:var(--text3);font-size:.75rem">Lecture seule</span>' : '') +
-    '</div></tr>';
-  tbody.appendChild(tr);
-});
+    var adminFirstName = (currentAdmin?.name || '').split(' ')[0].toLowerCase();
+    var adminEmail = currentAdmin?.email || '';
+    
+    var isOwn = false;
+    
+    if (post.authorId && post.authorId === currentAdmin?.uid) {
+      isOwn = true;
+    }
+    else if (post.author) {
+      var postAuthorLower = post.author.toLowerCase();
+      
+      if (adminEmail === 'lulumix30@kitoy.me' && (postAuthorLower.includes('lulu') || postAuthorLower.includes('iulu'))) {
+        isOwn = true;
+      }
+      else if (adminEmail === 'vyrdox@gmail.com' && (postAuthorLower.includes('killian') || postAuthorLower.includes('vyrdox'))) {
+        isOwn = true;
+      }
+      else if (adminFirstName && postAuthorLower.includes(adminFirstName)) {
+        isOwn = true;
+      }
+      else if (adminEmail === 'samyfoot51@gmail.com' && postAuthorLower.includes('samy')) {
+        isOwn = true;
+      }
+    }
+    
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td class="table-title">' + escapeHtml(post.title) + '</td>' +
+      '<td>' + escapeHtml(post.author) + '</td>' +
+      '<td><span class="badge badge-' + post.category + '">' + categoryLabel(post.category) + '</span></td>' +
+      '<td>' + formatDate(post.publishedAt) + '</td>' +
+      '<td><span class="status-badge ' + statusClass(post) + '">' + statusLabel(post) + '</span></td>' +
+      '<td><div class="table-actions">' +
+        (isOwn ? '<button class="btn-edit" data-id="' + post._id + '">Modifier</button>' : '') +
+        (isOwn ? '<button class="btn-delete" data-id="' + post._id + '">Supprimer</button>' : '') +
+        (!isOwn ? '<span style="color:var(--text3);font-size:.75rem">Lecture seule</span>' : '') +
+      '</div></td>';
+    tbody.appendChild(tr);
+  });
 
   tbody.querySelectorAll('.btn-edit').forEach(function(b) {
     b.addEventListener('click', function() { editPost(b.dataset.id); });
