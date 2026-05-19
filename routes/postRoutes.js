@@ -128,11 +128,8 @@ router.put('/:id', protect, async (req, res) => {
 
 /* DELETE /api/posts/:id - Chaque admin ne supprime que ses propres posts */
 router.delete('/:id', protect, async (req, res) => {
-  try {
-    const post = await Post.findById(req.params.id);
-    if (!post) {
-      return res.status(404).json({ message: 'Post introuvable.' });
-    }
+  return res.status(403).json({ message: 'SUPPRESSION BLOQUEE PAR TEST (admin)' });
+});
 
     // 🔁 Comparaison par nom d'affichage (ex: "Samy", "Lulu")
     const adminFirstName = req.user?.name?.split(' ')[0] || '';
