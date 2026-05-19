@@ -1,6 +1,6 @@
 /**
  * admin.js — Les Narvalos
- * Vérif admin → onboarding si premier login → dashboard
+ * FIX : isOwn compare post.authorId avec currentAdmin.uid (plus var isOwn = true hardcodé)
  */
 
 const API_BASE = 'https://narvalo-blog.onrender.com/api';
@@ -152,9 +152,9 @@ async function loadPosts() {
     allPosts = data.posts || [];
     renderTable(allPosts);
     populateAuthorFilter(allPosts);
-  } catch(e) { 
+  } catch(e) {
     console.error('loadPosts error:', e);
-    notify('Impossible de charger les posts.', 'error'); 
+    notify('Impossible de charger les posts.', 'error');
   }
 }
 
@@ -178,11 +178,11 @@ function renderTable(posts) {
     tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:32px">Aucun texte</td></tr>';
     return;
   }
-  
+
   posts.forEach(function(post) {
-    // 🔑 SOLUTION SIMPLE : L'admin identifié peut tout modifier/supprimer
-    var isOwn = true;
-    
+    // FIX : compare l'UID du post avec l'UID de l'admin connecté
+    var isOwn = currentAdmin && post.authorId === currentAdmin.uid;
+
     var tr = document.createElement('tr');
     tr.innerHTML =
       '<td class="table-title">' + escapeHtml(post.title) + '</td>' +
@@ -197,12 +197,12 @@ function renderTable(posts) {
       '</div></td>';
     tbody.appendChild(tr);
   });
-  
-  tbody.querySelectorAll('.btn-edit').forEach(function(b) { 
-    b.addEventListener('click', function() { editPost(b.dataset.id); }); 
+
+  tbody.querySelectorAll('.btn-edit').forEach(function(b) {
+    b.addEventListener('click', function() { editPost(b.dataset.id); });
   });
-  tbody.querySelectorAll('.btn-delete').forEach(function(b) { 
-    b.addEventListener('click', function() { promptDelete(b.dataset.id); }); 
+  tbody.querySelectorAll('.btn-delete').forEach(function(b) {
+    b.addEventListener('click', function() { promptDelete(b.dataset.id); });
   });
 }
 
@@ -272,9 +272,9 @@ async function savePost() {
   // Nom d'affichage selon displayMode
   var author = 'Narvalos';
   if (currentAdmin) {
-    var dm = document.getElementById('prof-display-mode')?.value || 'firstName';
-    var fn = document.getElementById('prof-firstname')?.value.trim() || '';
-    var ps = document.getElementById('prof-pseudo')?.value.trim() || '';
+    var dm     = document.getElementById('prof-display-mode')?.value || 'firstName';
+    var fn     = document.getElementById('prof-firstname')?.value.trim() || '';
+    var ps     = document.getElementById('prof-pseudo')?.value.trim() || '';
     var showFn = document.getElementById('prof-show-firstname')?.checked !== false;
     if (!showFn && ps) author = ps;
     else if (dm === 'pseudo' && ps) author = ps;
@@ -287,20 +287,22 @@ async function savePost() {
     notify('Remplis tous les champs obligatoires.', 'error'); return;
   }
 
-  var payload = { 
-    title: title, 
-    author: author, 
-    authorEmail: currentAdmin.email,   
-    authorId: currentAdmin.uid,          
-    category: category, 
-    summary: summary, 
-    content: content, 
-    publishedAt: new Date().toISOString() 
+  // Note : authorId et authorEmail sont ignorés par le backend sur PUT/POST
+  // Le backend utilise toujours req.admin.uid depuis le token vérifié
+  var payload = {
+    title,
+    author,
+    category,
+    summary,
+    content,
+    publishedAt: new Date().toISOString(),
   };
 
   try {
-    var res  = await fetchAuth(id ? API_BASE + '/posts/' + id : API_BASE + '/posts',
-      { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+    var res  = await fetchAuth(
+      id ? API_BASE + '/posts/' + id : API_BASE + '/posts',
+      { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) }
+    );
     var data = await res.json();
     if (!res.ok) throw new Error(data.message);
     notify(id ? 'Texte modifié !' : 'Texte publié !', 'success');
@@ -317,13 +319,13 @@ async function editPost(id) {
     post = full;
   } catch(e) {}
   var els = {
-    'form-title': { prop: 'textContent', val: 'Modifier le texte' },
+    'form-title':      { prop: 'textContent', val: 'Modifier le texte' },
     'btn-submit-post': { prop: 'textContent', val: 'Enregistrer' },
-    'edit-post-id': { prop: 'value', val: post._id },
-    'post-title': { prop: 'value', val: post.title },
-    'post-category': { prop: 'value', val: post.category },
-    'post-summary': { prop: 'value', val: post.summary },
-    'summary-count': { prop: 'textContent', val: post.summary.length + '/300' },
+    'edit-post-id':    { prop: 'value', val: post._id },
+    'post-title':      { prop: 'value', val: post.title },
+    'post-category':   { prop: 'value', val: post.category },
+    'post-summary':    { prop: 'value', val: post.summary },
+    'summary-count':   { prop: 'textContent', val: post.summary.length + '/300' },
   };
   Object.entries(els).forEach(function(e) {
     var el = document.getElementById(e[0]);
@@ -347,7 +349,7 @@ async function deletePost(id) {
     if (!res.ok) throw new Error(data.message);
     notify('Texte supprimé.', 'success');
     loadPosts(); loadStats();
-  } catch(err) { notify(err.message, 'error'); }
+  } catch(err) { notify(err.message || 'Erreur lors de la suppression.', 'error'); }
 }
 
 /* ── Profil ── */
@@ -362,11 +364,15 @@ async function loadMyProfile() {
 
 function fillProfileForm(p) {
   var fields = {
-    'prof-firstname': p.firstName || '', 'prof-pseudo': p.pseudo || '',
-    'prof-avatar': p.avatar || '', 'prof-quote': p.quote || '',
-    'prof-bio': p.bio || '', 'prof-nationality': p.nationality || '',
-    'prof-origin': p.origin || '', 'prof-dreamcountry': p.dreamCountry || '',
-    'prof-passions': (p.passions || []).join(', '),
+    'prof-firstname':   p.firstName || '',
+    'prof-pseudo':      p.pseudo || '',
+    'prof-avatar':      p.avatar || '',
+    'prof-quote':       p.quote || '',
+    'prof-bio':         p.bio || '',
+    'prof-nationality': p.nationality || '',
+    'prof-origin':      p.origin || '',
+    'prof-dreamcountry':p.dreamCountry || '',
+    'prof-passions':    (p.passions || []).join(', '),
   };
   Object.entries(fields).forEach(function(e) {
     var el = document.getElementById(e[0]);
@@ -535,7 +541,7 @@ async function loadStats() {
 
 /* ── Modals ── */
 function bindModals() {
-  var cd = document.getElementById('cancel-delete');
+  var cd  = document.getElementById('cancel-delete');
   var cfd = document.getElementById('confirm-delete');
   var do_ = document.querySelector('#delete-modal .modal-overlay');
   var cp  = document.getElementById('close-preview');
@@ -585,7 +591,10 @@ async function fetchAuth(url, options) {
     }
   } catch(e) {}
   return fetch(url, Object.assign({}, options, {
-    headers: Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (currentToken || '') }, options.headers || {})
+    headers: Object.assign(
+      { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (currentToken || '') },
+      options.headers || {}
+    )
   }));
 }
 
