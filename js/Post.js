@@ -5,7 +5,7 @@
 
 const API_BASE = 'https://narvalo-blog.onrender.com/api';
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 60000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try { return await fetch(url, { ...options, signal: ctrl.signal }); }
@@ -74,8 +74,13 @@ function initWebSocket(postId) {
 
     // Nouveau commentaire en temps réel
     socket.on('comment_added', comment => {
+      if (document.querySelector('.comment-item[data-id="' + comment._id + '"]')) return;
       appendComment(comment, postId);
       updateCommentCount(1);
+    });
+    socket.on('comment_deleted', data => {
+      const el = document.querySelector('.comment-item[data-id="' + data.commentId + '"], .reply-item[data-id="' + data.commentId + '"]');
+      if (el) { el.remove(); updateCommentCount(-1); }
     });
 
     // Like commentaire en temps réel
@@ -91,10 +96,7 @@ function initWebSocket(postId) {
 
     // Réponse en temps réel
     socket.on('reply_added', data => {
-      const repliesEl = document.getElementById('replies-' + data.commentId);
-      if (repliesEl && repliesEl.style.display !== 'none') {
-        appendReply(data.reply, data.commentId);
-      }
+      appendReply(data.reply, data.commentId);
     });
 
     // Vues en temps réel
@@ -347,6 +349,7 @@ async function handleReaction(emoji, postId) {
 async function fetchComments(postId) {
   try {
     const res      = await fetchWithTimeout(API_BASE + '/comments/' + postId);
+    if (!res.ok) throw new Error('comments');
     const comments = await res.json();
     const list     = document.getElementById('comments-list');
     list.innerHTML = '';
@@ -356,7 +359,7 @@ async function fetchComments(postId) {
       return;
     }
     comments.forEach(c => appendComment(c, postId, false));
-    updateCommentCount(comments.length);
+    updateCommentCount(0); comments.forEach(c => updateCommentCount(1 + (c.replies || []).length));
   } catch {
     document.getElementById('comments-list').innerHTML = '<p class="no-comments">Impossible de charger les commentaires.</p>';
   }
@@ -380,13 +383,13 @@ function appendComment(c, postId, animate = true) {
   div.dataset.id = c._id;
 
   const isAdmin = currentUser?.isAdmin;
-  const isOwn   = currentUser?.uid === c.uid;
+  const isOwn   = !!currentUser && (currentUser.uid === c.uid || currentUser.uid === c.authorId || currentUser.email === c.email);
   const initial = (c.author || '?').charAt(0).toUpperCase();
   const date    = formatDateShort(c.createdAt);
   const liked   = currentUser ? (c.likedBy || []).includes(currentUser.uid) : false;
 
   div.innerHTML = `
-    <div class="comment-avatar">${initial}</div>
+    <div class="comment-avatar">${c.authorAvatar ? '<img src="' + escapeHtml(c.authorAvatar) + '" alt="" />' : initial}</div>
     <div class="comment-body">
       <div class="comment-header">
         <span class="comment-author">${escapeHtml(c.author)}</span>
@@ -410,37 +413,34 @@ function appendComment(c, postId, animate = true) {
       </div>
 
       <!-- Réponses -->
-      <div class="comment-replies" id="replies-${c._id}" style="display:none">
+      <div class="comment-replies" id="replies-${c._id}">
         ${(c.replies || []).map(r => buildReplyHTML(r)).join('')}
         <div class="reply-form" id="reply-form-${c._id}">
-          <input type="text" placeholder="Ta réponse..." maxlength="500" id="reply-input-${c._id}" />
-          <button class="btn-reply-submit" data-comment-id="${c._id}">↩</button>
+          <textarea placeholder="Répondre à ${escapeHtml(c.author || '')}..." maxlength="1000" rows="1" id="reply-input-${c._id}" aria-label="Ta réponse"></textarea>
+          <button class="btn-reply-submit" data-comment-id="${c._id}" type="button">Répondre</button>
+          <p class="comment-error hidden" id="reply-error-${c._id}" role="alert"></p>
         </div>
       </div>
     </div>
   `;
 
   list.appendChild(div);
+  bindReplyDeletes(div);
 
   // Bind like
   div.querySelector('[data-like-id]')?.addEventListener('click', () => handleLike(c._id, postId));
 
   // Bind reply toggle
   div.querySelector('.btn-reply-toggle')?.addEventListener('click', () => {
-    const repliesEl  = document.getElementById('replies-' + c._id);
     const replyForm  = document.getElementById('reply-form-' + c._id);
-    const isOpen     = repliesEl.style.display !== 'none';
-    repliesEl.style.display = isOpen ? 'none' : 'block';
-    if (!isOpen) {
-      replyForm.classList.add('open');
-      document.getElementById('reply-input-' + c._id)?.focus();
-    }
+    const isOpen     = replyForm.classList.toggle('open');
+    if (isOpen) document.getElementById('reply-input-' + c._id)?.focus();
   });
 
   // Bind reply submit
   div.querySelector('.btn-reply-submit')?.addEventListener('click', () => submitReply(c._id, postId));
   div.querySelector('#reply-input-' + c._id)?.addEventListener('keydown', e => {
-    if (e.key === 'Enter') submitReply(c._id, postId);
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitReply(c._id, postId); }
   });
 
   // Bind delete
@@ -450,24 +450,32 @@ function appendComment(c, postId, animate = true) {
 function buildReplyHTML(r) {
   const initial = (r.author || '?').charAt(0).toUpperCase();
   const date    = formatDateShort(r.createdAt);
+  const isOwn   = !!currentUser && (currentUser.uid === r.uid || currentUser.uid === r.authorId || currentUser.email === r.email);
   return `
-    <div class="reply-item">
-      <div class="reply-avatar">${initial}</div>
+    <div class="reply-item" data-id="${r._id || ''}">
+      <div class="reply-avatar">${r.authorAvatar ? '<img src="' + escapeHtml(r.authorAvatar) + '" alt="" />' : initial}</div>
       <div class="reply-body">
-        <div class="reply-author">${escapeHtml(r.author)} <span style="font-size:.68rem;color:var(--text3);font-weight:400">${date}</span></div>
+        <div class="reply-author">${escapeHtml(r.author)} <span class="comment-date">${date}</span>
+        ${(currentUser?.isAdmin || isOwn) && r._id ? '<button class="comment-delete-btn reply-delete-btn" data-id="' + r._id + '" type="button" aria-label="Supprimer la réponse">🗑️</button>' : ''}</div>
         <div class="reply-text">${escapeHtml(r.content)}</div>
       </div>
     </div>
   `;
 }
+function bindReplyDeletes(scope) {
+  scope.querySelectorAll('.reply-delete-btn').forEach(btn => {
+    btn.onclick = () => deleteComment(btn.dataset.id, currentPost?._id);
+  });
+}
 
 function appendReply(reply, commentId) {
   const repliesEl = document.getElementById('replies-' + commentId);
   if (!repliesEl) return;
+  if (reply._id && repliesEl.querySelector('.reply-item[data-id="' + reply._id + '"]')) return;
   const form = document.getElementById('reply-form-' + commentId);
   const div  = document.createElement('div');
   div.innerHTML = buildReplyHTML(reply);
-  repliesEl.insertBefore(div.firstElementChild, form);
+  const node = div.firstElementChild; repliesEl.insertBefore(node, form); bindReplyDeletes(node); updateCommentCount(1);
 }
 
 async function handleLike(commentId, postId) {
@@ -505,13 +513,15 @@ async function submitReply(commentId, postId) {
       body: JSON.stringify({ content }),
     });
     if (res.ok) {
-      const reply     = await res.json();
-      const repliesEl = document.getElementById('replies-' + commentId);
-      repliesEl.style.display = 'block';
+      const reply = await res.json();
       appendReply(reply, commentId);
       input.value = '';
+      showCommentError('reply-error-' + commentId, '');
+    } else {
+      const d = await res.json().catch(() => ({}));
+      showCommentError('reply-error-' + commentId, d.message || 'La réponse n’a pas pu être envoyée.');
     }
-  } catch {}
+  } catch { showCommentError('reply-error-' + commentId, 'Connexion impossible, réessaie.'); }
 }
 
 async function deleteComment(commentId, postId) {
@@ -523,10 +533,13 @@ async function deleteComment(commentId, postId) {
       headers: { 'Authorization': 'Bearer ' + token },
     });
     if (res.ok) {
-      document.querySelector('[data-id="' + commentId + '"]')?.remove();
-      updateCommentCount(-1);
+      const el = document.querySelector('.comment-item[data-id="' + commentId + '"], .reply-item[data-id="' + commentId + '"]');
+      if (el) { el.remove(); updateCommentCount(-1); }
+    } else {
+      const d = await res.json().catch(() => ({}));
+      showCommentError('comment-error', d.message || 'La suppression a échoué.');
     }
-  } catch {}
+  } catch { showCommentError('comment-error', 'Connexion impossible, réessaie.'); }
 }
 
 function updateCommentForm(user) {
@@ -568,13 +581,18 @@ function updateCommentForm(user) {
             body: JSON.stringify({ content }),
           });
           if (res.ok) {
+            const created = await res.json().catch(() => null);
+            if (created && !document.querySelector('.comment-item[data-id="' + created._id + '"]')) {
+              appendComment(created, currentPost._id); updateCommentCount(1);
+            }
             if (input) { input.value = ''; input.style.height = 'auto'; }
             if (countEl) countEl.textContent = '0/1000';
+            showCommentError('comment-error', '');
           } else {
-            const d = await res.json();
-            alert(d.message || 'Erreur.');
+            const d = await res.json().catch(() => ({}));
+            showCommentError('comment-error', d.message || 'Le commentaire n’a pas pu être envoyé.');
           }
-        } catch { alert('Erreur réseau.'); }
+        } catch { showCommentError('comment-error', 'Connexion impossible, réessaie dans un instant.'); }
         submitBtn.disabled = false; submitBtn.textContent = 'Envoyer';
       };
     }
@@ -733,6 +751,12 @@ function categoryLabel(cat) {
 }
 function formatDate(d) {
   return d ? new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}) : '';
+}
+function showCommentError(id, message) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.toggle('hidden', !message);
 }
 function formatDateShort(d) {
   if (!d) return '';

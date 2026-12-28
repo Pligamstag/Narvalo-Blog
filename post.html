@@ -62,7 +62,7 @@
   <!-- COMMENTAIRES -->
   <section class="comments-section" id="comments-section" style="display:none">
     <div class="container">
-      <h2 class="comments-title">💬 Commentaires <span id="comments-count"></span></h2>
+      <h2 class="comments-title">💬 Discussion <span id="comments-count"></span></h2>
 
       <!-- Formulaire commentaire -->
       <div class="comment-form-wrap" id="comment-form-wrap">
@@ -71,10 +71,13 @@
             <div class="comment-form-avatar" id="comment-form-avatar">?</div>
           </div>
           <div class="comment-form-right">
-            <textarea id="comment-input" aria-label="Ton commentaire" placeholder="Écris ton commentaire..." maxlength="1000"></textarea>
-            <div class="comment-form-actions">
+            <div class="comment-input-box">
+              <textarea id="comment-input" aria-label="Ton commentaire" placeholder="Écris ton commentaire..." maxlength="1000" rows="2"></textarea>
+              <button class="btn-comment-submit" id="btn-comment-submit" type="button">Envoyer</button>
+            </div>
+            <div class="comment-form-meta">
+              <p class="comment-error hidden" id="comment-error" role="alert"></p>
               <span class="comment-char-count" id="comment-char-count">0/1000</span>
-              <button class="btn-comment-submit" id="btn-comment-submit">Envoyer 💬</button>
             </div>
           </div>
         </div>

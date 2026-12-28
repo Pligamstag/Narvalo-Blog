@@ -9,6 +9,7 @@ const admin = require('firebase-admin');
 const ADMIN_EMAILS = [
   'samyfoot51@gmail.com',
   'luciecardona311@gmail.com',
+  'leskripter@gmail.com',
 ];
 
 const protect = async (req, res, next) => {

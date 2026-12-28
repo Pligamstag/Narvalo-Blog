@@ -21,6 +21,7 @@ const firebaseConfig = {
 const ADMIN_EMAILS = [
   'samyfoot51@gmail.com',
   'luciecardona311@gmail.com',
+  'leskripter@gmail.com',
 ];
 const ALLOWED_EMAILS = ADMIN_EMAILS;
 const isAllowedEmail = email => ALLOWED_EMAILS.includes(String(email || '').trim().toLowerCase());
