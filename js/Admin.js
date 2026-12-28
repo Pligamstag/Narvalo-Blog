@@ -6,7 +6,7 @@
 const API_BASE = 'https://narvalo-blog.onrender.com/api';
 
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 60000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try { return await fetch(url, { ...options, signal: ctrl.signal }); }
