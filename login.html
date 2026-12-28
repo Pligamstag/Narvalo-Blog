@@ -15,9 +15,9 @@
     .ll-name{font-family:var(--font-display);font-size:1.3rem;font-weight:800;color:#fff}
     .ll-title{font-family:var(--font-display);font-size:clamp(1.8rem,4vw,2.8rem);font-weight:800;line-height:1.1;color:#fff;margin-bottom:16px}
     .ll-grad{background:linear-gradient(90deg,var(--neon-purple),var(--neon-pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-    .ll-desc{font-size:.92rem;color:rgba(255,255,255,.45);line-height:1.7;margin-bottom:28px}
+    .ll-desc{font-size:.92rem;color:rgba(255,255,255,.72);line-height:1.7;margin-bottom:28px}
     .ll-feat{display:flex;flex-direction:column;gap:10px}
-    .ll-feat-item{display:flex;align-items:center;gap:10px;font-size:.83rem;color:rgba(255,255,255,.55)}
+    .ll-feat-item{display:flex;align-items:center;gap:10px;font-size:.83rem;color:rgba(255,255,255,.78)}
     .ll-feat-icon{width:28px;height:28px;background:rgba(155,89,245,.15);border:1px solid rgba(155,89,245,.3);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.83rem;flex-shrink:0}
     .landing-right{padding:44px 40px;display:flex;flex-direction:column;justify-content:center}
     .auth-tabs{display:flex;margin-bottom:24px;border-bottom:1px solid var(--border)}
@@ -34,7 +34,7 @@
     .btn-auth{width:100%;background:linear-gradient(135deg,var(--neon-purple),#7c3aed);color:#fff;font-family:var(--font-body);font-size:.88rem;font-weight:700;padding:13px;border-radius:var(--radius-full);border:none;cursor:pointer;transition:all var(--transition);box-shadow:0 4px 16px rgba(155,89,245,.3);margin-top:4px}
     .btn-auth:hover{transform:translateY(-2px);box-shadow:0 6px 24px rgba(155,89,245,.5)}
     .btn-auth:disabled{opacity:.6;cursor:wait;transform:none}
-    .forgot-link{display:block;text-align:right;font-size:.76rem;color:var(--text3);margin-top:6px;cursor:pointer;transition:color var(--transition)}
+    .forgot-link{display:block;width:100%;text-align:right;font-size:.8rem;color:var(--text2);margin-top:6px;cursor:pointer;background:none;border:none;font-family:inherit;padding:6px 0}.forgot-link:focus-visible,.auth-tab:focus-visible,.btn-auth:focus-visible,.toggle-pass:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.auth-label{display:block;font-size:.82rem;font-weight:600;color:var(--text2);margin-bottom:6px}.field-error{color:#ff9db8;font-size:.8rem;margin-top:5px;display:none}.pass-wrap{position:relative}.pass-wrap input{padding-right:48px}.toggle-pass{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text2);cursor:pointer;font-size:1rem;padding:8px}.auth-legal{font-size:.78rem;color:var(--text2);margin-top:18px;line-height:1.6}.auth-legal a{color:var(--accent)}.auth-note{font-size:.8rem;color:var(--text2);line-height:1.5;margin-bottom:12px}
     .forgot-link:hover{color:var(--accent)}
     .reset-form{display:none;margin-top:4px}
     @media(max-width:600px){.landing-wrap{grid-template-columns:1fr}.landing-left{display:none}.landing-right{padding:32px 24px}}
@@ -58,49 +58,51 @@
     </div>
 
     <div class="landing-right">
-      <div class="auth-tabs">
-        <button class="auth-tab active" data-tab="login">Se connecter</button>
-        <button class="auth-tab" data-tab="signup">Créer un compte</button>
+      <div class="auth-tabs" role="tablist" aria-label="Connexion ou inscription">
+        <button type="button" class="auth-tab active" data-tab="login" role="tab" aria-selected="true">Se connecter</button>
+        <button type="button" class="auth-tab" data-tab="signup" role="tab" aria-selected="false">Créer un compte</button>
       </div>
 
       <!-- LOGIN -->
       <div id="tab-login">
         <h2 class="auth-title">Bon retour 👋</h2>
         <p class="auth-sub">Connecte-toi pour accéder au blog.</p>
-        <div class="auth-error" id="login-error"></div>
-        <div class="auth-success" id="login-success"></div>
+        <div class="auth-error" id="login-error" role="alert" aria-live="polite"></div>
+        <div class="auth-success" id="login-success" role="status" aria-live="polite"></div>
 
         <!-- Formulaire login normal -->
         <div id="login-form">
-          <div class="auth-field"><input type="email" id="login-email" placeholder="ton@email.com" autocomplete="email" /></div>
-          <div class="auth-field"><input type="password" id="login-password" placeholder="Mot de passe" autocomplete="current-password" /></div>
-          <button class="btn-auth" id="btn-login">Se connecter</button>
-          <span class="forgot-link" id="show-reset">🔑 Mot de passe oublié ?</span>
+          <div class="auth-field"><label class="auth-label" for="login-email">Email</label><input type="email" id="login-email" placeholder="ton@email.com" autocomplete="email" required aria-describedby="login-email-error" /><p class="field-error" id="login-email-error">Entre un email valide, par exemple ton@email.com.</p></div>
+          <div class="auth-field"><label class="auth-label" for="login-password">Mot de passe</label><div class="pass-wrap"><input type="password" id="login-password" placeholder="Mot de passe" autocomplete="current-password" required /><button type="button" class="toggle-pass" data-toggle="login-password" aria-label="Afficher le mot de passe">👁️</button></div></div>
+          <button type="button" class="btn-auth" id="btn-login">Se connecter</button>
+          <button type="button" class="forgot-link" id="show-reset">🔑 Mot de passe oublié ?</button>
         </div>
 
         <!-- Formulaire reset -->
         <div class="reset-form" id="reset-form">
           <p style="font-size:.84rem;color:var(--text2);margin-bottom:12px">Entre ton email pour recevoir un lien de réinitialisation.</p>
-          <div class="auth-field"><input type="email" id="reset-email" placeholder="ton@email.com" autocomplete="email" /></div>
-          <button class="btn-auth" id="btn-reset">Envoyer le lien 📧</button>
-          <span class="forgot-link" id="back-login" style="text-align:left">← Retour à la connexion</span>
+          <div class="auth-field"><label class="auth-label" for="reset-email">Email du compte</label><input type="email" id="reset-email" placeholder="ton@email.com" autocomplete="email" required aria-describedby="reset-email-error" /><p class="field-error" id="reset-email-error">Entre un email valide, par exemple ton@email.com.</p></div>
+          <button type="button" class="btn-auth" id="btn-reset">Envoyer le lien 📧</button>
+          <button type="button" class="forgot-link" id="back-login" style="text-align:left">← Retour à la connexion</button>
         </div>
       </div>
 
       <!-- SIGNUP -->
       <div id="tab-signup" style="display:none">
         <h2 class="auth-title">Rejoins-nous ! 🎉</h2>
-        <p class="auth-sub">Crée ton compte pour accéder au blog.</p>
-        <div class="auth-error" id="signup-error"></div>
-        <div class="auth-field"><input type="text" id="signup-pseudo" placeholder="Ton prénom ou pseudo" autocomplete="username" /></div>
-        <div class="auth-field"><input type="email" id="signup-email" placeholder="ton@email.com" autocomplete="email" /></div>
-        <div class="auth-field"><input type="password" id="signup-password" placeholder="Mot de passe (6 caractères min)" autocomplete="new-password" /></div>
-        <button class="btn-auth" id="btn-signup">Créer mon compte</button>
+        <p class="auth-sub">Crée ton compte pour accéder au blog.</p><p class="auth-note">🔒 Espace privé : l’inscription est réservée aux membres invités. Un compte créé sans invitation peut être supprimé par les administrateurs.</p>
+        <div class="auth-error" id="signup-error" role="alert" aria-live="polite"></div>
+        <div class="auth-field"><label class="auth-label" for="signup-pseudo">Prénom ou pseudo</label><input type="text" id="signup-pseudo" placeholder="Ton prénom ou pseudo" autocomplete="username" required /></div>
+        <div class="auth-field"><label class="auth-label" for="signup-email">Email</label><input type="email" id="signup-email" placeholder="ton@email.com" autocomplete="email" required aria-describedby="signup-email-error" /><p class="field-error" id="signup-email-error">Entre un email valide, par exemple ton@email.com.</p></div>
+        <div class="auth-field"><label class="auth-label" for="signup-password">Mot de passe</label><div class="pass-wrap"><input type="password" id="signup-password" placeholder="8 caractères minimum" autocomplete="new-password" required minlength="8" aria-describedby="password-rules" /><button type="button" class="toggle-pass" data-toggle="signup-password" aria-label="Afficher le mot de passe">👁️</button></div><p class="auth-note" id="password-rules">8 caractères minimum. Évite un mot de passe déjà utilisé ailleurs.</p></div>
+        <div class="auth-field"><label class="auth-label" for="signup-password-confirm">Confirme le mot de passe</label><div class="pass-wrap"><input type="password" id="signup-password-confirm" placeholder="Retape ton mot de passe" autocomplete="new-password" required minlength="8" /><button type="button" class="toggle-pass" data-toggle="signup-password-confirm" aria-label="Afficher la confirmation du mot de passe">👁️</button></div></div>
+        <button type="button" class="btn-auth" id="btn-signup">Créer mon compte</button>
       </div>
+      <p class="auth-legal"><a href="mentions-legales.html">Mentions légales</a> · <a href="confidentialite.html">Confidentialité</a></p>
     </div>
   </div>
 
-  <script type="module" src="js/firebase.js"></script>
+  <script type="module" src="js/Firebase.js"></script>
   <script defer>
     const tryInit = () => {
       if (!window.onUserAuthChange) { setTimeout(tryInit, 100); return; }
@@ -111,7 +113,7 @@
     // Tabs
     document.querySelectorAll('.auth-tab').forEach(tab => {
       tab.addEventListener('click', () => {
-        document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.auth-tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected','false'); }); tab.setAttribute('aria-selected','true'); document.title = tab.dataset.tab === 'signup' ? 'Les Narvalos — Créer un compte' : 'Les Narvalos — Connexion';
         tab.classList.add('active');
         document.getElementById('tab-login').style.display  = tab.dataset.tab === 'login'  ? 'block' : 'none';
         document.getElementById('tab-signup').style.display = tab.dataset.tab === 'signup' ? 'block' : 'none';
@@ -122,13 +124,18 @@
     document.getElementById('show-reset').addEventListener('click', () => {
       document.getElementById('login-form').style.display  = 'none';
       document.getElementById('reset-form').style.display  = 'block';
-      document.getElementById('login-error').style.display = 'none';
+      document.getElementById('login-error').style.display = 'none'; document.querySelector('#tab-login .auth-title').textContent = 'Mot de passe oublié 🔑'; document.querySelector('#tab-login .auth-sub').textContent = 'On t’envoie un lien pour en choisir un nouveau.'; document.title = 'Les Narvalos — Mot de passe oublié'; document.getElementById('reset-email').focus();
     });
 
     document.getElementById('back-login').addEventListener('click', () => {
       document.getElementById('reset-form').style.display = 'none';
-      document.getElementById('login-form').style.display = 'block';
+      document.getElementById('login-form').style.display = 'block'; document.querySelector('#tab-login .auth-title').textContent = 'Bon retour 👋'; document.querySelector('#tab-login .auth-sub').textContent = 'Connecte-toi pour accéder au blog.'; document.title = 'Les Narvalos — Connexion';
     });
+
+    // Validation email visible + afficher/masquer les mots de passe
+    const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+    [['login-email','login-email-error'],['reset-email','reset-email-error'],['signup-email','signup-email-error']].forEach(([id,err]) => { const el=document.getElementById(id); el.addEventListener('blur',()=>{ document.getElementById(err).style.display = el.value && !emailOk(el.value.trim()) ? 'block':'none'; el.setAttribute('aria-invalid', el.value && !emailOk(el.value.trim()) ? 'true':'false'); }); });
+    document.querySelectorAll('.toggle-pass').forEach(btn => btn.addEventListener('click', () => { const el=document.getElementById(btn.dataset.toggle); const show=el.type==='password'; el.type=show?'text':'password'; btn.textContent=show?'🙈':'👁️'; btn.setAttribute('aria-label', show?'Masquer le mot de passe':'Afficher le mot de passe'); }));
 
     // Reset password
     document.getElementById('btn-reset').addEventListener('click', async () => {
@@ -137,7 +144,7 @@
       const sucEl = document.getElementById('login-success');
       errEl.style.display = 'none'; sucEl.style.display = 'none';
 
-      if (!email) { errEl.textContent = 'Entre ton email.'; errEl.style.display = 'block'; return; }
+      if (!emailOk(email)) { errEl.textContent = 'Entre un email valide.'; errEl.style.display = 'block'; return; }
 
       const btn = document.getElementById('btn-reset');
       btn.disabled = true; btn.textContent = '⏳ Envoi...';
@@ -162,7 +169,7 @@
       const pass  = document.getElementById('login-password').value;
       const errEl = document.getElementById('login-error');
       errEl.style.display = 'none';
-      if (!email || !pass) { errEl.textContent = 'Remplis tous les champs.'; errEl.style.display = 'block'; return; }
+      if (!emailOk(email) || !pass) { errEl.textContent = 'Entre un email valide et ton mot de passe.'; errEl.style.display = 'block'; return; }
       const btn = document.getElementById('btn-login');
       btn.disabled = true; btn.textContent = '⏳ Connexion...';
       const result = await window.signInWithEmail?.(email, pass);
@@ -179,9 +186,11 @@
       const pseudo = document.getElementById('signup-pseudo').value.trim();
       const email  = document.getElementById('signup-email').value.trim();
       const pass   = document.getElementById('signup-password').value;
+      const pass2  = document.getElementById('signup-password-confirm').value;
       const errEl  = document.getElementById('signup-error');
       errEl.style.display = 'none';
-      if (!pseudo || !email || !pass) { errEl.textContent = 'Remplis tous les champs.'; errEl.style.display = 'block'; return; }
+      if (!pseudo || !emailOk(email) || pass.length < 8) { errEl.textContent = 'Pseudo, email valide et mot de passe de 8 caractères minimum requis.'; errEl.style.display = 'block'; return; }
+      if (pass !== pass2) { errEl.textContent = 'Les deux mots de passe ne correspondent pas.'; errEl.style.display = 'block'; return; }
       const btn = document.getElementById('btn-signup');
       btn.disabled = true; btn.textContent = '⏳ Création...';
       const result = await window.signUpWithEmail?.(email, pass, pseudo);

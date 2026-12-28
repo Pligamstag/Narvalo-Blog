@@ -41,10 +41,10 @@
         <div class="user-chip hidden" id="user-chip">
           <img class="user-chip-avatar" id="user-chip-avatar" src="" alt="" />
           <span class="user-chip-name" id="user-chip-name"></span>
-          <button class="user-chip-logout" id="btn-signout">✕</button>
+          <button class="user-chip-logout" id="btn-signout" type="button" aria-label="Se déconnecter">✕</button>
         </div>
       </div>
-      <button class="nav-toggle"><span></span><span></span><span></span></button>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir le menu"><span></span><span></span><span></span></button>
     </div>
   </header>
 
@@ -71,7 +71,7 @@
             <div class="comment-form-avatar" id="comment-form-avatar">?</div>
           </div>
           <div class="comment-form-right">
-            <textarea id="comment-input" placeholder="Écris ton commentaire..." maxlength="1000"></textarea>
+            <textarea id="comment-input" aria-label="Ton commentaire" placeholder="Écris ton commentaire..." maxlength="1000"></textarea>
             <div class="comment-form-actions">
               <span class="comment-char-count" id="comment-char-count">0/1000</span>
               <button class="btn-comment-submit" id="btn-comment-submit">Envoyer 💬</button>
@@ -102,7 +102,7 @@
   <div id="login-modal" class="modal hidden">
     <div class="modal-overlay" id="login-modal-overlay"></div>
     <div class="modal-box" style="max-width:400px">
-      <button class="modal-close" id="close-login-modal">✕</button>
+      <button class="modal-close" id="close-login-modal" type="button" aria-label="Fermer">✕</button>
       <h3 style="font-family:var(--font-display);font-size:1.4rem;margin-bottom:8px">Se connecter</h3>
       <p style="color:var(--text2);font-size:.88rem;margin-bottom:20px">Pour commenter et réagir aux textes.</p>
 
@@ -187,7 +187,7 @@
     </div>
   </footer>
 
-  <script type="module" src="js/firebase.js"></script>
-  <script src="js/post.js" defer></script>
+  <script type="module" src="js/Firebase.js"></script>
+  <script src="js/Post.js" defer></script>
 </body>
 </html>
