@@ -122,9 +122,15 @@ function updateHeaderUI(user) {
   if (user) {
     signinBtn?.classList.add('hidden');
     userChip?.classList.remove('hidden');
-    document.getElementById('user-chip-name').textContent = user.name?.split(' ')[0] || 'Toi';
+    const myProfile = user.isAdmin ? profiles[(user.email || '').split('@')[0].toLowerCase()] : null;
+    document.getElementById('user-chip-name').textContent =
+      myProfile?.displayName || (myProfile && window.getDisplayName ? window.getDisplayName(myProfile) : null)
+      || user.name?.split(' ')[0] || 'Toi';
     const av = document.getElementById('user-chip-avatar');
-    if (user.avatar) { av.src = user.avatar; av.style.display = 'block'; }
+    const myAvatar = myProfile?.avatar
+      ? API_BASE + '/profiles/' + encodeURIComponent(myProfile.username) + '/avatar'
+      : user.avatar;
+    if (myAvatar) { av.src = myAvatar; av.style.display = 'block'; }
     else av.style.display = 'none';
   } else {
     signinBtn?.classList.remove('hidden');
@@ -182,14 +188,43 @@ function adminBadgeHTML(isAdmin) {
   return isAdmin ? ' <span class="admin-badge" title="Admin Narvalo" aria-label="Admin">👑 Admin</span>' : '';
 }
 
+/* Profil auteur unique : pour un admin, authorProfile vient du backend,
+   recalculé depuis le profil Admin/L'équipe. Repli sur les profils déjà
+   chargés (même source), puis sur le nom stocké pour les membres. */
+function authorDisplay(obj) {
+  const profile = obj?.authorProfile
+    || (obj?.authorUsername ? profiles[obj.authorUsername] : null)
+    || null;
+  const name = profile?.displayName
+    || (profile && window.getDisplayName ? window.getDisplayName(profile) : null)
+    || obj?.author || '?';
+  const pseudo = profile?.pseudo || obj?.authorPseudo || '';
+  const handle = pseudo && profile?.displayMode !== 'pseudo' && !name.includes('@' + pseudo)
+    ? '@' + pseudo : '';
+  return {
+    profile,
+    name,
+    handle,
+    quote: profile?.quote || obj?.authorQuote || '',
+    avatar: obj?.authorAvatar || profile?.avatar || null,
+    username: profile?.username || obj?.authorUsername || '',
+    isAdmin: !!(obj?.isAdmin || obj?.authorIsAdmin || profile?.isAdmin),
+  };
+}
+function authorMetaHTML(a) {
+  return (a.handle ? ' <span class="comment-handle">' + escapeHtml(a.handle) + '</span>' : '')
+    + (a.quote ? '<div class="comment-quote">' + escapeHtml(a.quote) + '</div>' : '');
+}
+
 function renderPost(post) {
   const container = document.getElementById('post-content');
-  const profile   = findProfileByName(post.author);
+  const a         = authorDisplay(post);
+  const profile   = a.profile || findProfileByName(post.author);
   const date      = formatDate(post.publishedAt);
 
-  const avatarHTML = profile?.avatar
-    ? '<img class="byline-avatar" src="' + profile.avatar + '" alt="' + post.author + '" data-username="' + profile.username + '" />'
-    : '<div class="byline-avatar-placeholder" data-username="' + (profile?.username||'') + '">' + post.author.charAt(0).toUpperCase() + '</div>';
+  const avatarHTML = a.avatar
+    ? '<img class="byline-avatar" src="' + escapeHtml(a.avatar) + '" alt="' + escapeHtml(a.name) + '" data-username="' + escapeHtml(a.username) + '" />'
+    : '<div class="byline-avatar-placeholder" data-username="' + escapeHtml(a.username) + '">' + escapeHtml(a.name.charAt(0).toUpperCase()) + '</div>';
 
   container.innerHTML = `
     <div class="container">
@@ -199,7 +234,8 @@ function renderPost(post) {
         <div class="post-byline">
           ${avatarHTML}
           <div class="byline-info">
-            <span class="byline-name" data-username="${profile?.username||''}">${escapeHtml(post.author)}${adminBadgeHTML(post.authorIsAdmin)}</span>
+            <span class="byline-name" data-username="${escapeHtml(a.username)}">${escapeHtml(a.name)}${adminBadgeHTML(a.isAdmin)}${a.handle ? ' <span class="comment-handle">' + escapeHtml(a.handle) + '</span>' : ''}</span>
+            ${a.quote ? '<span class="byline-quote">' + escapeHtml(a.quote) + '</span>' : ''}
             <span class="byline-date">${date} · <span id="post-views">${post.views||0} vues</span></span>
           </div>
         </div>
@@ -388,18 +424,20 @@ function appendComment(c, postId, animate = true) {
 
   const isAdmin = currentUser?.isAdmin;
   const isOwn   = !!currentUser && (currentUser.uid === c.uid || currentUser.uid === c.authorId || currentUser.email === c.email);
-  const initial = (c.author || '?').charAt(0).toUpperCase();
+  const a       = authorDisplay(c);
+  const initial = (a.name || '?').charAt(0).toUpperCase();
   const date    = formatDateShort(c.createdAt);
   const liked   = currentUser ? (c.likedBy || []).includes(currentUser.uid) : false;
 
   div.innerHTML = `
-    <div class="comment-avatar">${c.authorAvatar ? '<img src="' + escapeHtml(c.authorAvatar) + '" alt="" />' : initial}</div>
+    <div class="comment-avatar">${a.avatar ? '<img src="' + escapeHtml(a.avatar) + '" alt="" />' : initial}</div>
     <div class="comment-body">
       <div class="comment-header">
-        <span class="comment-author">${escapeHtml(c.author)}${adminBadgeHTML(c.isAdmin)}</span>
+        <span class="comment-author">${escapeHtml(a.name)}${adminBadgeHTML(a.isAdmin)}</span>
         <span class="comment-date">${date}</span>
         ${isAdmin || isOwn ? '<button class="comment-delete-btn" data-id="' + c._id + '">🗑️</button>' : ''}
       </div>
+      ${authorMetaHTML(a)}
       <p class="comment-text">${escapeHtml(c.content)}</p>
       <div class="comment-actions">
         <button class="comment-action-btn ${liked ? 'liked' : ''}" data-like-id="${c._id}">
@@ -420,7 +458,7 @@ function appendComment(c, postId, animate = true) {
       <div class="comment-replies" id="replies-${c._id}">
         ${(c.replies || []).map(r => buildReplyHTML(r)).join('')}
         <div class="reply-form" id="reply-form-${c._id}">
-          <textarea placeholder="Répondre à ${escapeHtml(c.author || '')}..." maxlength="1000" rows="1" id="reply-input-${c._id}" aria-label="Ta réponse"></textarea>
+          <textarea placeholder="Répondre à ${escapeHtml(a.name)}..." maxlength="1000" rows="1" id="reply-input-${c._id}" aria-label="Ta réponse"></textarea>
           <button class="btn-reply-submit" data-comment-id="${c._id}" type="button">Répondre</button>
           <p class="comment-error hidden" id="reply-error-${c._id}" role="alert"></p>
         </div>
@@ -452,15 +490,17 @@ function appendComment(c, postId, animate = true) {
 }
 
 function buildReplyHTML(r) {
-  const initial = (r.author || '?').charAt(0).toUpperCase();
+  const a = authorDisplay(r);
+  const initial = (a.name || '?').charAt(0).toUpperCase();
   const date    = formatDateShort(r.createdAt);
   const isOwn   = !!currentUser && (currentUser.uid === r.uid || currentUser.uid === r.authorId || currentUser.email === r.email);
   return `
     <div class="reply-item" data-id="${r._id || ''}">
-      <div class="reply-avatar">${r.authorAvatar ? '<img src="' + escapeHtml(r.authorAvatar) + '" alt="" />' : initial}</div>
+      <div class="reply-avatar">${a.avatar ? '<img src="' + escapeHtml(a.avatar) + '" alt="" />' : initial}</div>
       <div class="reply-body">
-        <div class="reply-author">${escapeHtml(r.author)}${adminBadgeHTML(r.isAdmin)} <span class="comment-date">${date}</span>
+        <div class="reply-author">${escapeHtml(a.name)}${adminBadgeHTML(a.isAdmin)}${a.handle ? ' <span class="comment-handle">' + escapeHtml(a.handle) + '</span>' : ''} <span class="comment-date">${date}</span>
         ${(currentUser?.isAdmin || isOwn) && r._id ? '<button class="comment-delete-btn reply-delete-btn" data-id="' + r._id + '" type="button" aria-label="Supprimer la réponse">🗑️</button>' : ''}</div>
+        ${a.quote ? '<div class="comment-quote">' + escapeHtml(a.quote) + '</div>' : ''}
         <div class="reply-text">${escapeHtml(r.content)}</div>
       </div>
     </div>
@@ -556,8 +596,15 @@ function updateCommentForm(user) {
 
     const avatarEl = document.getElementById('comment-form-avatar');
     if (avatarEl) {
-      if (user.avatar) avatarEl.innerHTML = '<img src="' + user.avatar + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%" />';
-      else avatarEl.textContent = (user.name || '?').charAt(0).toUpperCase();
+      const myProfile = user.isAdmin ? profiles[(user.email || '').split('@')[0].toLowerCase()] : null;
+      const myName = myProfile?.displayName
+        || (myProfile && window.getDisplayName ? window.getDisplayName(myProfile) : null)
+        || user.name || '?';
+      const myAvatar = myProfile?.avatar
+        ? API_BASE + '/profiles/' + encodeURIComponent(myProfile.username) + '/avatar'
+        : user.avatar;
+      if (myAvatar) avatarEl.innerHTML = '<img src="' + escapeHtml(myAvatar) + '" alt="' + escapeHtml(myName) + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%" />';
+      else avatarEl.textContent = myName.charAt(0).toUpperCase();
     }
 
     const input    = document.getElementById('comment-input');
@@ -672,10 +719,10 @@ function buildMiniCard(post, index) {
   const article = document.createElement('article');
   article.className = 'post-card';
   article.style.animationDelay = (index*0.1) + 's';
-  const profile    = findProfileByName(post.author);
-  const avatarHTML = profile?.avatar
-    ? '<img class="card-author-avatar" src="' + profile.avatar + '" alt="' + post.author + '" />'
-    : '<div class="card-author-placeholder">' + post.author.charAt(0).toUpperCase() + '</div>';
+  const a          = authorDisplay(post);
+  const avatarHTML = a.avatar
+    ? '<img class="card-author-avatar" src="' + escapeHtml(a.avatar) + '" alt="' + escapeHtml(a.name) + '" />'
+    : '<div class="card-author-placeholder">' + escapeHtml(a.name.charAt(0).toUpperCase()) + '</div>';
   article.innerHTML = `
     <div class="card-top">
       <div class="card-meta">
@@ -686,7 +733,7 @@ function buildMiniCard(post, index) {
       <p class="card-summary">${escapeHtml(post.summary)}</p>
     </div>
     <div class="card-footer">
-      <div class="card-author-row">${avatarHTML}<span class="card-author-name">${escapeHtml(post.author)}</span></div>
+      <div class="card-author-row">${avatarHTML}<span class="card-author-name">${escapeHtml(a.name)}${adminBadgeHTML(a.isAdmin)}</span></div>
       <a href="post.html?id=${post._id}" class="btn-read">Lire →</a>
     </div>
   `;
@@ -700,7 +747,7 @@ function showProfilePopup(username, event) {
   const popup   = document.getElementById('profile-popup');
   const overlay = document.getElementById('popup-overlay');
   if (!popup) return;
-  const name    = profile.firstName || profile.username;
+  const name    = profile.displayName || (window.getDisplayName ? window.getDisplayName(profile) : null) || profile.firstName || profile.username;
   const avatarEl = document.getElementById('popup-avatar');
   if (profile.avatar) { avatarEl.src = profile.avatar; avatarEl.style.display = 'block'; }
   else avatarEl.style.display = 'none';

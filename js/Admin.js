@@ -439,13 +439,15 @@ function bindProfileForm() {
   });
   var fileInput = document.getElementById('prof-avatar-file');
   if (fileInput) {
-    fileInput.addEventListener('change', function(e) {
+    fileInput.addEventListener('change', async function(e) {
       var file = e.target.files[0];
       if (!file) return;
       var reader = new FileReader();
-      reader.onload = function() {
+      reader.onload = async function() {
         var av = document.getElementById('prof-avatar');
-        if (av) av.value = reader.result;
+        // Photo redimensionnée : le profil est la source unique partout
+        // (Admin, L'équipe, commentaires), inutile de stocker des Mo.
+        if (av) av.value = await compressAvatarDataUrl(reader.result);
         updatePreview();
       };
       reader.readAsDataURL(file);
@@ -455,9 +457,38 @@ function bindProfileForm() {
   if (form) form.addEventListener('submit', async function(e) { e.preventDefault(); await saveProfile(); });
 }
 
+/* Redimensionne une photo de profil en 256x256 max (webp/jpeg). */
+function compressAvatarDataUrl(dataUrl) {
+  return new Promise(function(resolve) {
+    if (!dataUrl || !String(dataUrl).startsWith('data:image/')) return resolve(dataUrl || '');
+    var img = new Image();
+    img.onload = function() {
+      try {
+        var size = 256;
+        var scale = Math.min(1, size / Math.max(img.width, img.height));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        var out = canvas.toDataURL('image/webp', 0.85);
+        if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/jpeg', 0.85);
+        resolve(out.length < dataUrl.length ? out : dataUrl);
+      } catch(e) { resolve(dataUrl); }
+    };
+    img.onerror = function() { resolve(dataUrl); };
+    img.src = dataUrl;
+  });
+}
+
 function updatePreview() {
-  var name   = document.getElementById('prof-firstname')?.value || 'Ton prénom';
+  var firstname = document.getElementById('prof-firstname')?.value || '';
   var pseudo = document.getElementById('prof-pseudo')?.value    || '';
+  var dm     = document.getElementById('prof-display-mode')?.value || 'firstName';
+  var showFn = document.getElementById('prof-show-firstname')?.checked !== false;
+  var name   = (!showFn && pseudo) ? pseudo
+    : (dm === 'pseudo' && pseudo) ? pseudo
+    : (dm === 'both' && firstname && pseudo) ? firstname + ' · @' + pseudo
+    : (firstname || pseudo || 'Ton prénom');
   var quote  = document.getElementById('prof-quote')?.value     || 'Ta citation';
   var avatar = document.getElementById('prof-avatar')?.value    || '';
   var pn = document.getElementById('preview-name-display');
@@ -465,7 +496,7 @@ function updatePreview() {
   var pq = document.getElementById('preview-quote-display');
   var pa = document.getElementById('preview-avatar-display');
   if (pn) pn.textContent = name;
-  if (pp) pp.textContent = pseudo ? '@' + pseudo : '';
+  if (pp) pp.textContent = (pseudo && dm !== 'pseudo' && dm !== 'both') ? '@' + pseudo : '';
   if (pq) pq.textContent = quote;
   if (pa) {
     if (avatar) pa.innerHTML = '<img src="' + avatar + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%" />';
@@ -474,6 +505,10 @@ function updatePreview() {
 }
 
 async function saveProfile() {
+  var avatarField = document.getElementById('prof-avatar');
+  if (avatarField && avatarField.value.startsWith('data:image/') && avatarField.value.length > 80000) {
+    avatarField.value = await compressAvatarDataUrl(avatarField.value);
+  }
   var passions = (document.getElementById('prof-passions')?.value || '')
     .split(',').map(function(s) { return s.trim(); }).filter(Boolean);
 

@@ -529,3 +529,8 @@
   background: linear-gradient(135deg, #ffd166, #f4a261);
   box-shadow: 0 0 0 1px rgba(255,209,102,.35), 0 2px 8px rgba(244,162,97,.25);
 }
+
+/* Profil admin unique (Admin = L'équipe = commentaires) */
+.comment-handle { font-size:.72rem; font-weight:600; color:var(--text3); }
+.comment-quote { font-size:.74rem; font-style:italic; color:var(--text3); margin:0 0 4px; overflow-wrap:anywhere; }
+.byline-quote { display:block; font-size:.8rem; font-style:italic; color:var(--text3); margin-top:2px; }

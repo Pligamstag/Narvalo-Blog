@@ -248,10 +248,11 @@ function buildCard(post, index) {
   article.dataset.cat = post.category;
   article.style.animationDelay = `${index * 0.06}s`;
 
-  const profile     = findProfileByName(post.author);
-  const displayName = profile && window.getDisplayName ? window.getDisplayName(profile) : post.author;
-  const avatarHTML  = profile?.avatar
-    ? `<img class="card-author-avatar" src="${profile.avatar}" alt="${displayName}" />`
+  const profile     = post.authorProfile || findProfileByName(post.author);
+  const displayName = profile?.displayName || (profile && window.getDisplayName ? window.getDisplayName(profile) : post.author);
+  const cardAvatar  = post.authorAvatar || profile?.avatar;
+  const avatarHTML  = cardAvatar
+    ? `<img class="card-author-avatar" src="${cardAvatar}" alt="${displayName}" />`
     : `<div class="card-author-placeholder">${displayName.charAt(0).toUpperCase()}</div>`;
 
   const savedReactions = getSavedReactions(post._id);
@@ -284,7 +285,7 @@ function buildCard(post, index) {
   `;
 
   article.querySelector('.card-author-row').addEventListener('click', e => {
-    const username = findUsernameByName(post.author);
+    const username = post.authorUsername || profile?.username || findUsernameByName(post.author);
     if (username) showProfilePopup(username, e);
   });
 
