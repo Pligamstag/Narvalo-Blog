@@ -6,6 +6,13 @@
 
 const API_BASE = 'https://narvalo-blog.onrender.com/api';
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try { return await fetch(url, { ...options, signal: ctrl.signal }); }
+  finally { clearTimeout(timer); }
+}
+
 // Enregistrer le service worker
 async function registerSW() {
   if (!('serviceWorker' in navigator)) return null;
@@ -49,7 +56,7 @@ async function checkNewPosts(currentUser) {
   const now       = new Date().toISOString();
 
   try {
-    const res   = await fetch(API_BASE + '/posts?limit=10&sort=-publishedAt');
+    const res   = await fetchWithTimeout(API_BASE + '/posts?limit=10&sort=-publishedAt');
     const data  = await res.json();
     const posts = data.posts || [];
 

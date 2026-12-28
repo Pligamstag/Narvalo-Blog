@@ -7,6 +7,13 @@
  * - Initialisation notifications
  */
 const API_BASE_HEADER = 'https://narvalo-blog.onrender.com/api';
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try { return await fetch(url, { ...options, signal: ctrl.signal }); }
+  finally { clearTimeout(timer); }
+}
 function initHeader() {
   const tryAuth = () => {
     if (!window.onUserAuthChange) { setTimeout(tryAuth, 100); return; }

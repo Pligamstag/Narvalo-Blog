@@ -5,6 +5,14 @@
 
 const API_BASE = 'https://narvalo-blog.onrender.com/api';
 
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try { return await fetch(url, { ...options, signal: ctrl.signal }); }
+  finally { clearTimeout(timer); }
+}
+
 let currentToken   = null;
 let currentAdmin   = null;
 let allPosts       = [];
@@ -34,27 +42,34 @@ document.addEventListener('DOMContentLoaded', function() {
       var onboarding = document.getElementById('onboarding-screen');
       var dashboard  = document.getElementById('admin-dashboard');
 
-      if (checking)   checking.style.display   = 'none';
       if (denied)     denied.style.display     = 'none';
       if (onboarding) onboarding.style.display = 'none';
       if (dashboard)  dashboard.style.display  = 'none';
 
       if (!user) { window.location.href = 'login.html'; return; }
-      if (!user.isAdmin) { if (denied) denied.style.display = 'flex'; return; }
+      if (!user.isAdmin) { if (checking) checking.style.display='none'; if (denied) denied.style.display = 'flex'; return; }
 
       currentAdmin = user;
       currentToken = user.token;
 
       var username = (user.email || '').split('@')[0].toLowerCase();
       try {
-        var profileRes = await fetch(API_BASE + '/profiles/' + encodeURIComponent(username));
-        if (!profileRes.ok) {
+        var profileRes = await fetchWithTimeout(API_BASE + '/profiles/' + encodeURIComponent(username));
+        if (profileRes.status === 404) {
+          if (checking) checking.style.display='none';
           if (onboarding) onboarding.style.display = 'flex';
           bindOnboarding();
           return;
         }
-      } catch(e) {}
-
+        if (!profileRes.ok) throw new Error('profile');
+      } catch(e) {
+        if (checking) {
+          checking.style.display = 'flex';
+          checking.innerHTML = '<div style="font-size:2.5rem">😵</div><p style="color:var(--text2);text-align:center;max-width:420px;padding:0 20px">Le serveur met trop de temps à répondre ou est indisponible. Vérifie que le backend Render est démarré, puis réessaie.</p><button onclick="location.reload()" style="background:linear-gradient(135deg,var(--neon-purple),#7c3aed);color:#fff;font-weight:700;padding:12px 24px;border-radius:999px;border:none;cursor:pointer">Réessayer</button>';
+        }
+        return;
+      }
+      if (checking) checking.style.display = 'none';
       showDashboard(user);
     });
   };
@@ -612,7 +627,7 @@ async function fetchAuth(url, options) {
       currentToken = await window.firebaseAuth.currentUser.getIdToken(true);
     }
   } catch(e) {}
-  return fetch(url, Object.assign({}, options, {
+  return fetchWithTimeout(url, Object.assign({}, options, {
     headers: Object.assign(
       { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (currentToken || '') },
       options.headers || {}

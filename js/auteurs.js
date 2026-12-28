@@ -4,6 +4,14 @@
  */
 
 const API_BASE = 'https://narvalo-blog.onrender.com/api';
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try { return await fetch(url, { ...options, signal: ctrl.signal }); }
+  finally { clearTimeout(timer); }
+}
+
 let profiles = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -110,13 +118,14 @@ function buildLinks(links, type) {
 /* ── Load profiles ── */
 async function loadProfiles() {
   try {
-    const res  = await fetch(API_BASE + '/profiles');
+    const res  = await fetchWithTimeout(API_BASE + '/profiles');
     const data = await res.json();
+    if (!res.ok || !Array.isArray(data)) throw new Error('profiles');
     profiles   = data;
     renderProfiles(profiles);
   } catch {
     document.getElementById('authors-grid').innerHTML =
-      '<p style="color:var(--text3);text-align:center;grid-column:1/-1;padding:40px">Impossible de charger les profils.</p>';
+      '<p style="color:var(--text3);text-align:center;grid-column:1/-1;padding:40px">Le serveur met trop de temps à répondre ou est indisponible.<br><button class="btn-primary" onclick="loadProfiles()" style="margin-top:16px">Réessayer</button></p>';
   }
 }
 
@@ -127,7 +136,7 @@ function renderProfiles(list) {
   grid.innerHTML = '';
 
   if (!list.length) {
-    grid.innerHTML = '<p style="color:var(--text3);text-align:center;grid-column:1/-1;padding:40px">Aucun profil disponible.</p>';
+    grid.innerHTML = '<p style="color:var(--text3);text-align:center;grid-column:1/-1;padding:40px">Aucun auteur pour le moment. Les profils apparaîtront ici dès leur création.</p>';
     return;
   }
 

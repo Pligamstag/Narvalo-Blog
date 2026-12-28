@@ -5,6 +5,14 @@
 
 const API_BASE  = 'https://narvalo-blog.onrender.com/api';
 const WS_URL    = 'https://narvalo-blog.onrender.com';
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try { return await fetch(url, { ...options, signal: ctrl.signal }); }
+  finally { clearTimeout(timer); }
+}
+
 const REACTIONS = ['🔥', '😂', '💜', '🥺', '🤯'];
 
 let currentPage = 1;
@@ -127,21 +135,30 @@ function readURLParams() {
 /* ── Profiles ── */
 async function loadProfiles() {
   try {
-    const res  = await fetch(`${API_BASE}/profiles`);
+    const res  = await fetchWithTimeout(`${API_BASE}/profiles`);
     const data = await res.json();
+    if (!res.ok || !Array.isArray(data)) throw new Error('profiles');
     data.forEach(p => { profiles[p.username] = p; });
+    updateMemberCounts(data.length);
   } catch { }
 }
 
 async function loadHeroStats() {
   try {
-    const res  = await fetch(`${API_BASE}/posts?limit=1`);
+    const res  = await fetchWithTimeout(`${API_BASE}/posts?limit=1`);
     const data = await res.json();
     const el   = document.getElementById('hero-stat-posts');
-    if (el) el.textContent = data.total || 0;
+    if (!res.ok) throw new Error('posts');
+    if (el) el.textContent = data.total ?? 0;
   } catch { }
 }
 
+function updateMemberCounts(count) {
+  const eyebrow = document.getElementById('hero-members-eyebrow');
+  const stat = document.getElementById('hero-stat-members');
+  if (eyebrow) eyebrow.textContent = count ? `${count} membre${count > 1 ? 's' : ''} actif${count > 1 ? 's' : ''}` : 'Blog communautaire';
+  if (stat) stat.textContent = count;
+}
 function renderAuthorsStrip() {
   const container = document.getElementById('authors-avatars');
   if (!container) return;
@@ -206,8 +223,9 @@ async function fetchPosts(reset = false) {
     });
     if (currentCat !== 'all') params.set('category', currentCat);
 
-    const res  = await fetch(`${API_BASE}/posts?${params}`);
-    const data = await res.json();
+    const res  = await fetchWithTimeout(`${API_BASE}/posts?${params}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || 'posts');
     totalPosts = data.total || 0;
 
     if (reset) container.innerHTML = '';
@@ -220,7 +238,7 @@ async function fetchPosts(reset = false) {
     data.posts.forEach((post, i) => container.appendChild(buildCard(post, i)));
     loadBtn.classList.toggle('hidden', currentPage * limit >= totalPosts);
   } catch {
-    if (reset) container.innerHTML = `<div class="no-posts"><p>😵 Impossible de charger les textes.</p></div>`;
+    if (reset) container.innerHTML = `<div class="no-posts"><p>😵 Le serveur met trop de temps à répondre ou est indisponible. Réessaie dans un instant.</p><button class="btn-primary" onclick="fetchPosts(true)">Réessayer</button></div>`;
   }
 }
 

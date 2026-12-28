@@ -4,6 +4,13 @@
  */
 
 const API_BASE = 'https://narvalo-blog.onrender.com/api';
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try { return await fetch(url, { ...options, signal: ctrl.signal }); }
+  finally { clearTimeout(timer); }
+}
 const WS_URL   = 'https://narvalo-blog.onrender.com';
 
 // Catégories d'emojis
@@ -136,7 +143,7 @@ function updateAdminVisibility(user) {
 /* ── Profiles ── */
 async function loadProfiles() {
   try {
-    const res  = await fetch(API_BASE + '/profiles');
+    const res  = await fetchWithTimeout(API_BASE + '/profiles');
     const data = await res.json();
     data.forEach(p => { profiles[p.username] = p; });
   } catch {}
@@ -145,7 +152,7 @@ async function loadProfiles() {
 /* ── Post ── */
 async function fetchPost(id) {
   try {
-    const res = await fetch(API_BASE + '/posts/' + id);
+    const res = await fetchWithTimeout(API_BASE + '/posts/' + id);
     if (!res.ok) throw new Error();
     currentPost = await res.json();
     renderPost(currentPost);
@@ -322,7 +329,7 @@ async function handleReaction(emoji, postId) {
   if (!currentUser) { openLoginModal(); return; }
 
   try {
-    const res  = await fetch(API_BASE + '/posts/' + postId + '/react', {
+    const res  = await fetchWithTimeout(API_BASE + '/posts/' + postId + '/react', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ emoji, uid: currentUser.uid }),
@@ -339,7 +346,7 @@ async function handleReaction(emoji, postId) {
 /* ── Commentaires ── */
 async function fetchComments(postId) {
   try {
-    const res      = await fetch(API_BASE + '/comments/' + postId);
+    const res      = await fetchWithTimeout(API_BASE + '/comments/' + postId);
     const comments = await res.json();
     const list     = document.getElementById('comments-list');
     list.innerHTML = '';
@@ -467,7 +474,7 @@ async function handleLike(commentId, postId) {
   if (!currentUser) { openLoginModal(); return; }
   try {
     const token = await window.firebaseAuth?.currentUser?.getIdToken();
-    const res   = await fetch(API_BASE + '/comments/' + commentId + '/like', {
+    const res   = await fetchWithTimeout(API_BASE + '/comments/' + commentId + '/like', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + token },
     });
@@ -492,7 +499,7 @@ async function submitReply(commentId, postId) {
 
   try {
     const token = await window.firebaseAuth?.currentUser?.getIdToken();
-    const res   = await fetch(API_BASE + '/comments/' + commentId + '/reply', {
+    const res   = await fetchWithTimeout(API_BASE + '/comments/' + commentId + '/reply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
       body: JSON.stringify({ content }),
@@ -511,7 +518,7 @@ async function deleteComment(commentId, postId) {
   if (!confirm('Supprimer ce commentaire ?')) return;
   try {
     const token = await window.firebaseAuth?.currentUser?.getIdToken(true);
-    const res   = await fetch(API_BASE + '/comments/' + commentId, {
+    const res   = await fetchWithTimeout(API_BASE + '/comments/' + commentId, {
       method: 'DELETE',
       headers: { 'Authorization': 'Bearer ' + token },
     });
@@ -555,7 +562,7 @@ function updateCommentForm(user) {
         submitBtn.disabled = true; submitBtn.textContent = '...';
         try {
           const token = await window.firebaseAuth?.currentUser?.getIdToken(true);
-          const res   = await fetch(API_BASE + '/comments/' + currentPost._id, {
+          const res   = await fetchWithTimeout(API_BASE + '/comments/' + currentPost._id, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
             body: JSON.stringify({ content }),
@@ -629,7 +636,7 @@ function showModalError(msg) {
 /* ── Suggestions ── */
 async function fetchSuggestions(category, excludeId) {
   try {
-    const res    = await fetch(API_BASE + '/posts?category=' + category + '&limit=4&sort=-publishedAt');
+    const res    = await fetchWithTimeout(API_BASE + '/posts?category=' + category + '&limit=4&sort=-publishedAt');
     const data   = await res.json();
     const others = (data.posts||[]).filter(p => p._id !== excludeId).slice(0,3);
     if (!others.length) { document.getElementById('suggestions').style.display = 'none'; return; }
