@@ -23,9 +23,8 @@ const ADMIN_EMAILS = [
   'luciecardona311@gmail.com',
   'leskripter@gmail.com',
 ];
-const ALLOWED_EMAILS = ADMIN_EMAILS;
-const isAllowedEmail = email => ALLOWED_EMAILS.includes(String(email || '').trim().toLowerCase());
-const REFUSED = { success: false, reason: 'not-allowed', message: "Accès refusé. Ce compte n'est pas autorisé sur Narvalo." };
+/* Inscription ouverte à tous les membres ; admin = ces 3 comptes uniquement. */
+const isAdminEmail = email => ADMIN_EMAILS.includes(String(email || '').trim().toLowerCase());
 
 const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -34,14 +33,13 @@ window.ADMIN_EMAILS = ADMIN_EMAILS;
 
 function buildUserObj(user) {
   const email   = (user.email || '').toLowerCase();
-  const isAdmin = ADMIN_EMAILS.includes(email);
+  const isAdmin = isAdminEmail(email);
   const name    = user.displayName || localStorage.getItem('name_' + user.uid) || user.email.split('@')[0];
   const avatar  = user.photoURL || localStorage.getItem('avatar_' + user.uid) || null;
-  return { isAdmin, email: user.email, name, avatar, uid: user.uid };
+  return { isAdmin, role: isAdmin ? 'admin' : 'member', email: user.email, name, avatar, uid: user.uid };
 }
 
 window.signInWithEmail = async function(email, password) {
-  if (!isAllowedEmail(email)) return REFUSED;
   try {
     const r = await signInWithEmailAndPassword(auth, email, password);
     return { success: true, token: await r.user.getIdToken(), ...buildUserObj(r.user) };
@@ -57,7 +55,6 @@ window.signInWithEmail = async function(email, password) {
 };
 
 window.signUpWithEmail = async function(email, password, displayName) {
-  if (!isAllowedEmail(email)) return REFUSED;
   try {
     const r = await createUserWithEmailAndPassword(auth, email, password);
     if (displayName) {
@@ -124,7 +121,6 @@ window.signOutGoogle = async function() { await signOut(auth); };
 window.onUserAuthChange = function(cb) {
   onAuthStateChanged(auth, async function(user) {
     if (!user) { cb(null); return; }
-    if (!isAllowedEmail(user.email)) { await signOut(auth); cb(null); return; }
     cb({ ...buildUserObj(user), token: await user.getIdToken() });
   });
 };

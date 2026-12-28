@@ -178,6 +178,10 @@ async function fetchPost(id) {
   } catch { showError('Ce texte est introuvable.'); }
 }
 
+function adminBadgeHTML(isAdmin) {
+  return isAdmin ? ' <span class="admin-badge" title="Admin Narvalo" aria-label="Admin">👑 Admin</span>' : '';
+}
+
 function renderPost(post) {
   const container = document.getElementById('post-content');
   const profile   = findProfileByName(post.author);
@@ -195,7 +199,7 @@ function renderPost(post) {
         <div class="post-byline">
           ${avatarHTML}
           <div class="byline-info">
-            <span class="byline-name" data-username="${profile?.username||''}">${escapeHtml(post.author)}</span>
+            <span class="byline-name" data-username="${profile?.username||''}">${escapeHtml(post.author)}${adminBadgeHTML(post.authorIsAdmin)}</span>
             <span class="byline-date">${date} · <span id="post-views">${post.views||0} vues</span></span>
           </div>
         </div>
@@ -392,7 +396,7 @@ function appendComment(c, postId, animate = true) {
     <div class="comment-avatar">${c.authorAvatar ? '<img src="' + escapeHtml(c.authorAvatar) + '" alt="" />' : initial}</div>
     <div class="comment-body">
       <div class="comment-header">
-        <span class="comment-author">${escapeHtml(c.author)}</span>
+        <span class="comment-author">${escapeHtml(c.author)}${adminBadgeHTML(c.isAdmin)}</span>
         <span class="comment-date">${date}</span>
         ${isAdmin || isOwn ? '<button class="comment-delete-btn" data-id="' + c._id + '">🗑️</button>' : ''}
       </div>
@@ -455,7 +459,7 @@ function buildReplyHTML(r) {
     <div class="reply-item" data-id="${r._id || ''}">
       <div class="reply-avatar">${r.authorAvatar ? '<img src="' + escapeHtml(r.authorAvatar) + '" alt="" />' : initial}</div>
       <div class="reply-body">
-        <div class="reply-author">${escapeHtml(r.author)} <span class="comment-date">${date}</span>
+        <div class="reply-author">${escapeHtml(r.author)}${adminBadgeHTML(r.isAdmin)} <span class="comment-date">${date}</span>
         ${(currentUser?.isAdmin || isOwn) && r._id ? '<button class="comment-delete-btn reply-delete-btn" data-id="' + r._id + '" type="button" aria-label="Supprimer la réponse">🗑️</button>' : ''}</div>
         <div class="reply-text">${escapeHtml(r.content)}</div>
       </div>
