@@ -19,9 +19,12 @@ const firebaseConfig = {
 };
 
 const ADMIN_EMAILS = [
-  'samyfoot51@gmail.com', 'vyrdox@gmail.com',
-  'lulumix30@kitoy.me', 'zaynebdeschassagnes@gmail.com',
+  'samyfoot51@gmail.com',
+  'luciecardona311@gmail.com',
 ];
+const ALLOWED_EMAILS = ADMIN_EMAILS;
+const isAllowedEmail = email => ALLOWED_EMAILS.includes(String(email || '').trim().toLowerCase());
+const REFUSED = { success: false, reason: 'not-allowed', message: "Accès refusé. Ce compte n'est pas autorisé sur Narvalo." };
 
 const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -37,6 +40,7 @@ function buildUserObj(user) {
 }
 
 window.signInWithEmail = async function(email, password) {
+  if (!isAllowedEmail(email)) return REFUSED;
   try {
     const r = await signInWithEmailAndPassword(auth, email, password);
     return { success: true, token: await r.user.getIdToken(), ...buildUserObj(r.user) };
@@ -52,6 +56,7 @@ window.signInWithEmail = async function(email, password) {
 };
 
 window.signUpWithEmail = async function(email, password, displayName) {
+  if (!isAllowedEmail(email)) return REFUSED;
   try {
     const r = await createUserWithEmailAndPassword(auth, email, password);
     if (displayName) {
@@ -118,6 +123,7 @@ window.signOutGoogle = async function() { await signOut(auth); };
 window.onUserAuthChange = function(cb) {
   onAuthStateChanged(auth, async function(user) {
     if (!user) { cb(null); return; }
+    if (!isAllowedEmail(user.email)) { await signOut(auth); cb(null); return; }
     cb({ ...buildUserObj(user), token: await user.getIdToken() });
   });
 };

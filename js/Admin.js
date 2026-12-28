@@ -206,13 +206,7 @@ function renderTable(posts) {
     else if (post.author) {
       var postAuthorLower = post.author.toLowerCase();
       
-      if (adminEmail === 'lulumix30@kitoy.me' && (postAuthorLower.includes('lulu') || postAuthorLower.includes('iulu'))) {
-        isOwn = true;
-      }
-      else if (adminEmail === 'vyrdox@gmail.com' && (postAuthorLower.includes('killian') || postAuthorLower.includes('vyrdox'))) {
-        isOwn = true;
-      }
-      else if (adminFirstName && postAuthorLower.includes(adminFirstName)) {
+      if (adminFirstName && postAuthorLower.includes(adminFirstName)) {
         isOwn = true;
       }
       else if (adminEmail === 'samyfoot51@gmail.com' && postAuthorLower.includes('samy')) {
